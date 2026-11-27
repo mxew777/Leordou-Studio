@@ -3,37 +3,33 @@ package com.leordou.studio
 import android.app.Activity
 import android.content.ContentValues
 import android.content.Intent
-import android.graphics.Bitmap
-import android.graphics.BitmapFactory
-import android.graphics.Canvas
-import android.graphics.Color
-import android.graphics.Paint
-import android.graphics.RectF
-import android.os.Bundle
-import android.os.Build
+import android.graphics.*
 import android.net.Uri
+import android.os.Build
+import android.os.Bundle
 import android.provider.MediaStore
 import android.view.Gravity
 import android.view.View
-import android.widget.Button
-import android.widget.EditText
-import android.widget.LinearLayout
-import android.widget.ScrollView
-import android.widget.TextView
-import android.widget.Toast
+import android.widget.*
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.ByteArrayOutputStream
+import java.io.File
 import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
+import java.util.*
 
 class MainActivity : Activity() {
-    private val selectedImages = mutableListOf<android.net.Uri>()
+    private val selectedImages = mutableListOf<Uri>()
     private lateinit var countText: TextView
     private lateinit var statusText: TextView
     private lateinit var packNameInput: EditText
+    private lateinit var publisherInput: EditText
     private lateinit var convertButton: Button
+    private lateinit var addButton: Button
     private val prefs by lazy { getSharedPreferences("studio_settings", MODE_PRIVATE) }
+    private val packPrefs by lazy { getSharedPreferences("sticker_packs", MODE_PRIVATE) }
+    private var latestPackId: String? = null
 
-    
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.statusBarColor = Color.rgb(8, 8, 8)
@@ -55,12 +51,12 @@ class MainActivity : Activity() {
         page.addView(space(8))
         page.addView(label("━━━━━━━━━━━━━━━━━━━━", 13, "#666666", false))
         page.addView(space(24))
-        page.addView(label("STICKER ARCHIVE  /  01", 11, "#929292", true))
+        page.addView(label("STICKER ARCHIVE  /  02", 11, "#929292", true))
         page.addView(space(8))
-        page.addView(label("حوّل صورك إلى ملصقات", 23, "#F4F4F4", true))
+        page.addView(label("حوّل صورك إلى ملصقات واتساب", 22, "#F4F4F4", true))
         page.addView(space(8))
-        page.addView(label("اختر مجموعة صور. سنحتفظ بالصورة كاملة ونضعها داخل مساحة مربعة دون قص.", 14, "#B5B5B5", false))
-        page.addView(space(24))
+        page.addView(label("اختر صورك. سنحتفظ بالصورة كاملة دون قص أو تشويه، ونجهّزها في حزم قابلة للإضافة إلى واتساب.", 14, "#B5B5B5", false))
+        page.addView(space(22))
         val chooseButton = actionButton("＋   اختيار الصور")
         chooseButton.setOnClickListener {
             val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
@@ -75,27 +71,28 @@ class MainActivity : Activity() {
         page.addView(space(12))
         countText = label("لم يتم اختيار صور بعد", 13, "#C8C8C8", false)
         page.addView(countText)
-        page.addView(space(22))
+        page.addView(space(20))
         page.addView(label("اسم الحزمة", 12, "#B8B8B8", true))
-        packNameInput = EditText(this).apply {
-            setText(prefs.getString("pack_name", "Leordou Stickers"))
-            setTextColor(Color.WHITE)
-            setHintTextColor(Color.GRAY)
-            hint = "اسم الحزمة"
-            textSize = 15f
-            setSingleLine(true)
-            setPadding(dp(14), dp(10), dp(14), dp(10))
-            setBackgroundColor(Color.rgb(27, 27, 27))
-        }
+        packNameInput = edit(prefs.getString("pack_name", "Leordou Stickers") ?: "Leordou Stickers", "اسم الحزمة")
         page.addView(packNameInput, LinearLayout.LayoutParams(-1, dp(52)))
+        page.addView(space(12))
+        page.addView(label("اسم الناشر", 12, "#B8B8B8", true))
+        publisherInput = edit(prefs.getString("publisher", "Leordou Studio") ?: "Leordou Studio", "اسم الناشر")
+        page.addView(publisherInput, LinearLayout.LayoutParams(-1, dp(52)))
         page.addView(space(8))
-        page.addView(label("المقاس 512 × 512  •  WebP  •  بدون قص", 11, "#8F8F8F", false))
-        page.addView(space(24))
-        convertButton = actionButton("✣   إنشاء الملصقات")
+        page.addView(label("512 × 512  •  WebP  •  حد واتساب 100KB للملصق", 11, "#8F8F8F", false))
+        page.addView(space(22))
+        convertButton = actionButton("✣   إنشاء حزمة الملصقات")
         convertButton.isEnabled = false
         convertButton.alpha = 0.45f
-        convertButton.setOnClickListener { convertSelectedImages() }
+        convertButton.setOnClickListener { createStickerPacks() }
         page.addView(convertButton)
+        page.addView(space(12))
+        addButton = actionButton("＋   إضافة الحزمة إلى WhatsApp")
+        addButton.isEnabled = false
+        addButton.alpha = 0.45f
+        addButton.setOnClickListener { latestPackId?.let { addPackToWhatsApp(it) } }
+        page.addView(addButton)
         page.addView(space(18))
         statusText = label("READY  /  بانتظار الصور", 12, "#AFAFAF", false)
         page.addView(statusText)
@@ -104,89 +101,130 @@ class MainActivity : Activity() {
         setContentView(scroll)
     }
 
-    @Deprecated("Use Activity Result APIs when migrating to ComponentActivity")
+    private fun edit(value: String, hintText: String) = EditText(this).apply {
+        setText(value); setHint(hintText); setTextColor(Color.WHITE); setHintTextColor(Color.GRAY)
+        textSize = 15f; setSingleLine(true); setPadding(dp(14), dp(10), dp(14), dp(10))
+        setBackgroundColor(Color.rgb(27, 27, 27))
+    }
+
+    @Deprecated("Legacy document picker callback")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode != 1001 || resultCode != RESULT_OK || data == null) return
         selectedImages.clear()
-        data.clipData?.let { clip ->
-            for (i in 0 until clip.itemCount) selectedImages.add(clip.getItemAt(i).uri)
-        } ?: data.data?.let { selectedImages.add(it) }
-        selectedImages.forEach { uri ->
-            try { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
-            catch (_: Exception) { }
-        }
+        data.clipData?.let { clip -> for (i in 0 until clip.itemCount) selectedImages.add(clip.getItemAt(i).uri) }
+            ?: data.data?.let { selectedImages.add(it) }
+        selectedImages.forEach { try { contentResolver.takePersistableUriPermission(it, Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: Exception) {} }
         updateSelection()
     }
 
-    private fun convertSelectedImages() {
+    private fun createStickerPacks() {
+        if (selectedImages.isEmpty()) return
         val packName = packNameInput.text.toString().trim().ifBlank { "Leordou Stickers" }
-        prefs.edit().putString("pack_name", packName).apply()
+        val publisher = publisherInput.text.toString().trim().ifBlank { "Leordou Studio" }
+        prefs.edit().putString("pack_name", packName).putString("publisher", publisher).apply()
         convertButton.isEnabled = false
-        statusText.text = "PROCESSING  /  جارٍ تجهيز الصور..."
+        addButton.isEnabled = false
+        statusText.text = "PROCESSING  /  جارٍ إنشاء الحزم..."
         Thread {
-            var success = 0
+            var saved = 0
             var failed = 0
-            selectedImages.forEachIndexed { index, uri ->
-                try {
-                    val source = contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it) }
-                        ?: throw IllegalStateException("Cannot decode image")
-                    val sticker = fitInsideSquare(source, 512)
-                    source.recycle()
-                    saveWebp(sticker, packName, index + 1)
-                    sticker.recycle()
-                    success++
-                } catch (_: Exception) { failed++ }
+            val allPackRecords = JSONArray(packPrefs.getString("packs", "[]") ?: "[]")
+            var firstPackId: String? = null
+            selectedImages.chunked(30).forEachIndexed { packIndex, uris ->
+                val id = "leordou_" + UUID.randomUUID().toString().replace("-", "").take(16)
+                val dir = File(filesDir, "sticker_packs/$id").apply { mkdirs() }
+                val names = JSONArray()
+                val bitmaps = mutableListOf<Bitmap>()
+                uris.forEachIndexed { index, uri ->
+                    try {
+                        val source = contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it) }
+                            ?: throw IllegalStateException("Cannot decode image")
+                        val sticker = fitInsideSquare(source, 512)
+                        source.recycle()
+                        val fileName = "sticker_${(index + 1).toString().padStart(3, '0')}.webp"
+                        val bytes = encodeUnderLimit(sticker, 100 * 1024)
+                        File(dir, fileName).writeBytes(bytes)
+                        names.put(fileName)
+                        bitmaps.add(sticker)
+                        saveGalleryCopy(bytes, packName, saved + 1)
+                        saved++
+                    } catch (_: Exception) { failed++ }
+                }
+                if (names.length() > 0) {
+                    val trayBitmap = Bitmap.createScaledBitmap(bitmaps.first(), 96, 96, true)
+                    File(dir, "tray.png").outputStream().use { trayBitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+                    trayBitmap.recycle()
+                    bitmaps.forEach { it.recycle() }
+                    val record = JSONObject().put("id", id)
+                        .put("name", if (packIndex == 0) packName else "$packName ${packIndex + 1}")
+                        .put("publisher", publisher).put("files", names)
+                    allPackRecords.put(record)
+                    if (firstPackId == null && names.length() >= 3) firstPackId = id
+                }
             }
+            packPrefs.edit().putString("packs", allPackRecords.toString()).apply()
             runOnUiThread {
+                latestPackId = firstPackId
                 convertButton.isEnabled = selectedImages.isNotEmpty()
-                convertButton.alpha = if (selectedImages.isNotEmpty()) 1f else 0.45f
-                statusText.text = "COMPLETED  /  نجح: $success   •   تعذّر: $failed"
-                Toast.makeText(this, "تم حفظ $success ملصق في Pictures/Leordou Studio", Toast.LENGTH_LONG).show()
+                convertButton.alpha = 1f
+                addButton.isEnabled = firstPackId != null
+                addButton.alpha = if (firstPackId != null) 1f else 0.45f
+                statusText.text = "DONE  /  ملصقات: $saved  •  تعذّر: $failed" +
+                    if (firstPackId == null) "  •  يلزم 3 ملصقات على الأقل للإضافة" else "  •  الحزمة جاهزة لواتساب"
+                Toast.makeText(this, "تم تجهيز $saved ملصق. اضغط إضافة إلى WhatsApp.", Toast.LENGTH_LONG).show()
             }
         }.start()
     }
 
-    // Keep the whole source image, preserve its aspect ratio, and center it on a square canvas.
-    private fun fitInsideSquare(source: Bitmap, size: Int): Bitmap {
-        val output = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(output)
-        canvas.drawColor(Color.TRANSPARENT)
-        val scale = minOf(size.toFloat() / source.width, size.toFloat() / source.height)
-        val width = source.width * scale
-        val height = source.height * scale
-        val left = (size - width) / 2f
-        val top = (size - height) / 2f
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
-        canvas.drawBitmap(source, null, RectF(left, top, left + width, top + height), paint)
-        return output
+    private fun encodeUnderLimit(bitmap: Bitmap, maxBytes: Int): ByteArray {
+        for (quality in intArrayOf(92, 85, 78, 70, 62, 54, 46, 38, 30, 22, 15, 8)) {
+            val out = ByteArrayOutputStream()
+            val format = if (Build.VERSION.SDK_INT >= 30) Bitmap.CompressFormat.WEBP_LOSSY else Bitmap.CompressFormat.WEBP
+            bitmap.compress(format, quality, out)
+            val bytes = out.toByteArray()
+            if (bytes.size <= maxBytes) return bytes
+        }
+        throw IllegalStateException("Sticker cannot be compressed below 100KB")
     }
 
-    private fun saveWebp(bitmap: Bitmap, packName: String, number: Int) {
-        val safePack = packName.replace(Regex("[^A-Za-z0-9_-]"), "_").ifBlank { "Leordou_Stickers" }
+    private fun saveGalleryCopy(bytes: ByteArray, packName: String, number: Int) {
+        val safe = packName.replace(Regex("[^A-Za-z0-9_-]"), "_").ifBlank { "Leordou_Stickers" }
         val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
         val values = ContentValues().apply {
-            put(MediaStore.Images.Media.DISPLAY_NAME, "${safePack}_${stamp}_${number.toString().padStart(3, '0')}.webp")
+            put(MediaStore.Images.Media.DISPLAY_NAME, "${safe}_${stamp}_${number.toString().padStart(3, '0')}.webp")
             put(MediaStore.Images.Media.MIME_TYPE, "image/webp")
-            put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/Leordou Studio/$safePack")
+            put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/Leordou Studio/$safe")
             put(MediaStore.Images.Media.IS_PENDING, 1)
         }
-        val uri = contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
-            ?: throw IllegalStateException("Cannot create output file")
+        val uri = contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values) ?: return
         try {
-            contentResolver.openOutputStream(uri)?.use { stream ->
-                val format = if (Build.VERSION.SDK_INT >= 30) Bitmap.CompressFormat.WEBP_LOSSY else Bitmap.CompressFormat.WEBP
-                if (!bitmap.compress(format, 95, stream)) {
-                    throw IllegalStateException("WebP encoding failed")
-                }
-            } ?: throw IllegalStateException("Cannot open output stream")
-            values.clear()
-            values.put(MediaStore.Images.Media.IS_PENDING, 0)
+            contentResolver.openOutputStream(uri)?.use { it.write(bytes) }
+            values.clear(); values.put(MediaStore.Images.Media.IS_PENDING, 0)
             contentResolver.update(uri, values, null, null)
-        } catch (e: Exception) {
-            contentResolver.delete(uri, null, null)
-            throw e
+        } catch (e: Exception) { contentResolver.delete(uri, null, null); throw e }
+    }
+
+    private fun addPackToWhatsApp(id: String) {
+        val all = JSONArray(packPrefs.getString("packs", "[]") ?: "[]")
+        val record = (0 until all.length()).map { all.getJSONObject(it) }.firstOrNull { it.optString("id") == id } ?: return
+        val intent = Intent("com.whatsapp.intent.action.ENABLE_STICKER_PACK").apply {
+            putExtra("sticker_pack_id", id)
+            putExtra("sticker_pack_authority", StickerContentProvider.AUTHORITY)
+            putExtra("sticker_pack_name", record.optString("name"))
         }
+        try { startActivity(intent) }
+        catch (_: Exception) { Toast.makeText(this, "ثبّت WhatsApp أو WhatsApp Business أولاً", Toast.LENGTH_LONG).show() }
+    }
+
+    private fun fitInsideSquare(source: Bitmap, size: Int): Bitmap {
+        val output = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(output); canvas.drawColor(Color.TRANSPARENT)
+        val scale = minOf(size.toFloat() / source.width, size.toFloat() / source.height)
+        val width = source.width * scale; val height = source.height * scale
+        val left = (size - width) / 2f; val top = (size - height) / 2f
+        canvas.drawBitmap(source, null, RectF(left, top, left + width, top + height), Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
+        return output
     }
 
     private fun updateSelection() {
@@ -195,29 +233,15 @@ class MainActivity : Activity() {
         convertButton.alpha = if (selectedImages.isNotEmpty()) 1f else 0.45f
     }
 
-    private fun label(value: String, size: Int, color: String, bold: Boolean): TextView =
-        TextView(this).apply {
-            text = value
-            textSize = size.toFloat()
-            setTextColor(Color.parseColor(color))
-            gravity = Gravity.START
-            if (bold) setTypeface(typeface, android.graphics.Typeface.BOLD)
-            setLineSpacing(dp(3).toFloat(), 1f)
-        }
-
+    private fun label(value: String, size: Int, color: String, bold: Boolean) = TextView(this).apply {
+        text = value; textSize = size.toFloat(); setTextColor(Color.parseColor(color)); gravity = Gravity.START
+        if (bold) setTypeface(typeface, android.graphics.Typeface.BOLD)
+        setLineSpacing(dp(3).toFloat(), 1f)
+    }
     private fun actionButton(value: String) = Button(this).apply {
-        text = value
-        textSize = 14f
-        isAllCaps = false
-        setTextColor(Color.BLACK)
-        setBackgroundColor(Color.rgb(225, 225, 225))
-        setPadding(dp(12), dp(10), dp(12), dp(10))
-        minHeight = dp(54)
+        text = value; textSize = 14f; isAllCaps = false; setTextColor(Color.BLACK)
+        setBackgroundColor(Color.rgb(225, 225, 225)); setPadding(dp(12), dp(10), dp(12), dp(10)); minHeight = dp(54)
     }
-
-    private fun space(height: Int) = View(this).apply {
-        layoutParams = LinearLayout.LayoutParams(1, dp(height))
-    }
-
+    private fun space(height: Int) = View(this).apply { layoutParams = LinearLayout.LayoutParams(1, dp(height)) }
     private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
 }
