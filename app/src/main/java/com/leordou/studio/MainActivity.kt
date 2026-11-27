@@ -104,7 +104,22 @@ class MainActivity : Activity() {
         setContentView(scroll)
     }
 
-    @Deprecated("Use Activity Result APIs when migrating to ComponentActivity")\n    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {\n        super.onActivityResult(requestCode, resultCode, data)\n        if (requestCode != 1001 || resultCode != RESULT_OK || data == null) return\n        selectedImages.clear()\n        data.clipData?.let { clip ->\n            for (i in 0 until clip.itemCount) selectedImages.add(clip.getItemAt(i).uri)\n        } ?: data.data?.let { selectedImages.add(it) }\n        selectedImages.forEach { uri ->\n            try { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }\n            catch (_: Exception) { }\n        }\n        updateSelection()\n    }\n\n    private fun convertSelectedImages() {
+    @Deprecated("Use Activity Result APIs when migrating to ComponentActivity")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != 1001 || resultCode != RESULT_OK || data == null) return
+        selectedImages.clear()
+        data.clipData?.let { clip ->
+            for (i in 0 until clip.itemCount) selectedImages.add(clip.getItemAt(i).uri)
+        } ?: data.data?.let { selectedImages.add(it) }
+        selectedImages.forEach { uri ->
+            try { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+            catch (_: Exception) { }
+        }
+        updateSelection()
+    }
+
+    private fun convertSelectedImages() {
         val packName = packNameInput.text.toString().trim().ifBlank { "Leordou Stickers" }
         prefs.edit().putString("pack_name", packName).apply()
         convertButton.isEnabled = false
@@ -160,7 +175,8 @@ class MainActivity : Activity() {
             ?: throw IllegalStateException("Cannot create output file")
         try {
             contentResolver.openOutputStream(uri)?.use { stream ->
-                val format = if (Build.VERSION.SDK_INT >= 30) Bitmap.CompressFormat.WEBP_LOSSY else Bitmap.CompressFormat.WEBP\n                if (!bitmap.compress(format, 95, stream)) {
+                val format = if (Build.VERSION.SDK_INT >= 30) Bitmap.CompressFormat.WEBP_LOSSY else Bitmap.CompressFormat.WEBP
+                if (!bitmap.compress(format, 95, stream)) {
                     throw IllegalStateException("WebP encoding failed")
                 }
             } ?: throw IllegalStateException("Cannot open output stream")
