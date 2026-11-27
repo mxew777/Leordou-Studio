@@ -1,20 +1,15 @@
 # 𝐋𝐞𝐨𝐫𝐝𝐨𝐮 ⃟⛧ 𝐒𝐭𝐮𝐝𝐢𝐨
 
-A gothic monochrome Android sticker-preparation studio.
+A gothic monochrome Android sticker studio.
 
-## First milestone
-Select multiple images and convert them to 512×512 WebP files. The complete original image is fitted proportionally inside a square canvas; nothing is cropped or stretched.
+- Select multiple images and keep the full image proportionally inside a transparent 512×512 canvas.
+- Encode static WebP stickers under WhatsApp's 100KB per-sticker limit.
+- Split selections into packs of up to 30 stickers.
+- Create a 96×96 PNG tray icon and expose packs through a WhatsApp-compatible Android ContentProvider.
+- Add an eligible pack to WhatsApp or WhatsApp Business from the app.
+- Keep gallery copies under Pictures/Leordou Studio.
 
-Converted files are saved under **Pictures/Leordou Studio/** in the device gallery.
+A WhatsApp sticker pack needs at least 3 stickers; packs are capped at 30 stickers.
 
-## Build APK
-GitHub Actions builds a debug APK on every push to `main`, and also supports manual runs from the Actions tab.
-
-## Roadmap
-- [x] Gothic monochrome starter interface
-- [x] Multi-image selection
-- [x] Saved default pack name
-- [x] 512×512 WebP conversion
-- [x] Preserve full image and aspect ratio
-- [ ] WhatsApp sticker-pack provider and direct add flow
-- [ ] Pack preview, tray icon, and pack metadata
+## Build
+GitHub Actions builds a debug APK on pushes to main and manual workflow dispatches.
