@@ -83,7 +83,7 @@ class MainActivity : Activity() {
             setHintTextColor(Color.GRAY)
             hint = "اسم الحزمة"
             textSize = 15f
-            singleLine = true
+            setSingleLine(true)
             setPadding(dp(14), dp(10), dp(14), dp(10))
             setBackgroundColor(Color.rgb(27, 27, 27))
         }
