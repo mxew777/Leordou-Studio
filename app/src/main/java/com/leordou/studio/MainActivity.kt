@@ -10,6 +10,8 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.RectF
 import android.os.Bundle
+import android.os.Build
+import android.net.Uri
 import android.provider.MediaStore
 import android.view.Gravity
 import android.view.View
@@ -31,18 +33,7 @@ class MainActivity : Activity() {
     private lateinit var convertButton: Button
     private val prefs by lazy { getSharedPreferences("studio_settings", MODE_PRIVATE) }
 
-    private val imagePicker = registerForActivityResult(
-        androidx.activity.result.contract.ActivityResultContracts.OpenMultipleDocuments()
-    ) { uris ->
-        selectedImages.clear()
-        selectedImages.addAll(uris)
-        uris.forEach { uri ->
-            try { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
-            catch (_: Exception) { }
-        }
-        updateSelection()
-    }
-
+    
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.statusBarColor = Color.rgb(8, 8, 8)
@@ -71,7 +62,15 @@ class MainActivity : Activity() {
         page.addView(label("اختر مجموعة صور. سنحتفظ بالصورة كاملة ونضعها داخل مساحة مربعة دون قص.", 14, "#B5B5B5", false))
         page.addView(space(24))
         val chooseButton = actionButton("＋   اختيار الصور")
-        chooseButton.setOnClickListener { imagePicker.launch(arrayOf("image/*")) }
+        chooseButton.setOnClickListener {
+            val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                addCategory(Intent.CATEGORY_OPENABLE)
+                type = "image/*"
+                putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
+            }
+            startActivityForResult(intent, 1001)
+        }
         page.addView(chooseButton)
         page.addView(space(12))
         countText = label("لم يتم اختيار صور بعد", 13, "#C8C8C8", false)
@@ -105,7 +104,7 @@ class MainActivity : Activity() {
         setContentView(scroll)
     }
 
-    private fun convertSelectedImages() {
+    @Deprecated("Use Activity Result APIs when migrating to ComponentActivity")\n    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {\n        super.onActivityResult(requestCode, resultCode, data)\n        if (requestCode != 1001 || resultCode != RESULT_OK || data == null) return\n        selectedImages.clear()\n        data.clipData?.let { clip ->\n            for (i in 0 until clip.itemCount) selectedImages.add(clip.getItemAt(i).uri)\n        } ?: data.data?.let { selectedImages.add(it) }\n        selectedImages.forEach { uri ->\n            try { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }\n            catch (_: Exception) { }\n        }\n        updateSelection()\n    }\n\n    private fun convertSelectedImages() {
         val packName = packNameInput.text.toString().trim().ifBlank { "Leordou Stickers" }
         prefs.edit().putString("pack_name", packName).apply()
         convertButton.isEnabled = false
@@ -161,7 +160,7 @@ class MainActivity : Activity() {
             ?: throw IllegalStateException("Cannot create output file")
         try {
             contentResolver.openOutputStream(uri)?.use { stream ->
-                if (!bitmap.compress(Bitmap.CompressFormat.WEBP_LOSSY, 95, stream)) {
+                val format = if (Build.VERSION.SDK_INT >= 30) Bitmap.CompressFormat.WEBP_LOSSY else Bitmap.CompressFormat.WEBP\n                if (!bitmap.compress(format, 95, stream)) {
                     throw IllegalStateException("WebP encoding failed")
                 }
             } ?: throw IllegalStateException("Cannot open output stream")
