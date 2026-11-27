@@ -1,13 +1,11 @@
 package com.leordou.studio
 
 import android.app.Activity
-import android.content.ContentValues
 import android.content.Intent
 import android.graphics.*
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
-import android.provider.MediaStore
 import android.view.Gravity
 import android.view.View
 import android.widget.*
@@ -15,7 +13,6 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
 import java.io.File
-import java.text.SimpleDateFormat
 import java.util.*
 
 class MainActivity : Activity() {
@@ -147,7 +144,6 @@ class MainActivity : Activity() {
                         File(dir, fileName).writeBytes(bytes)
                         names.put(fileName)
                         bitmaps.add(sticker)
-                        saveGalleryCopy(bytes, packName, saved + 1)
                         saved++
                     } catch (_: Exception) { failed++ }
                 }
@@ -188,23 +184,6 @@ class MainActivity : Activity() {
         throw IllegalStateException("Sticker cannot be compressed below 100KB")
     }
 
-    private fun saveGalleryCopy(bytes: ByteArray, packName: String, number: Int) {
-        val safe = packName.replace(Regex("[^A-Za-z0-9_-]"), "_").ifBlank { "Leordou_Stickers" }
-        val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
-        val values = ContentValues().apply {
-            put(MediaStore.Images.Media.DISPLAY_NAME, "${safe}_${stamp}_${number.toString().padStart(3, '0')}.webp")
-            put(MediaStore.Images.Media.MIME_TYPE, "image/webp")
-            put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/Leordou Studio/$safe")
-            put(MediaStore.Images.Media.IS_PENDING, 1)
-        }
-        val uri = contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values) ?: return
-        try {
-            contentResolver.openOutputStream(uri)?.use { it.write(bytes) }
-            values.clear(); values.put(MediaStore.Images.Media.IS_PENDING, 0)
-            contentResolver.update(uri, values, null, null)
-        } catch (e: Exception) { contentResolver.delete(uri, null, null); throw e }
-    }
-
     private fun addPackToWhatsApp(id: String) {
         val all = JSONArray(packPrefs.getString("packs", "[]") ?: "[]")
         val record = (0 until all.length()).map { all.getJSONObject(it) }.firstOrNull { it.optString("id") == id } ?: return
@@ -213,8 +192,18 @@ class MainActivity : Activity() {
             putExtra("sticker_pack_authority", StickerContentProvider.AUTHORITY)
             putExtra("sticker_pack_name", record.optString("name"))
         }
-        try { startActivity(intent) }
-        catch (_: Exception) { Toast.makeText(this, "ثبّت WhatsApp أو WhatsApp Business أولاً", Toast.LENGTH_LONG).show() }
+        try {
+            val pm = packageManager
+            val consumer = try { pm.getPackageInfo("com.whatsapp", 0); true } catch (_: Exception) { false }
+            val business = try { pm.getPackageInfo("com.whatsapp.w4b", 0); true } catch (_: Exception) { false }
+            if (!consumer && !business) {
+                Toast.makeText(this, "ثبّت WhatsApp أو WhatsApp Business أولاً", Toast.LENGTH_LONG).show()
+                return
+            }
+            startActivity(Intent.createChooser(intent, "إضافة الحزمة إلى WhatsApp"))
+        } catch (_: Exception) {
+            Toast.makeText(this, "تعذّر فتح شاشة إضافة الملصقات في WhatsApp", Toast.LENGTH_LONG).show()
+        }
     }
 
     private fun fitInsideSquare(source: Bitmap, size: Int): Bitmap {
