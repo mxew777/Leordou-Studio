@@ -32,8 +32,9 @@ tasks.register("decodeBrandAssets") {
         mipmapDir.mkdirs()
         Base64.getDecoder().decode(file("$assets/studio_background.jpg.b64").readText().trim())
             .let { file("$drawableDir/studio_background.jpg").writeBytes(it) }
-        Base64.getDecoder().decode(file("$assets/ic_launcher.jpg.b64").readText().trim())
-            .let { file("$mipmapDir/ic_launcher.jpg").writeBytes(it) }
+        val launcherBytes = Base64.getDecoder().decode(file("$assets/ic_launcher.jpg.b64").readText().trim())
+        file("$mipmapDir/ic_launcher.jpg").writeBytes(launcherBytes)
+        file("$drawableDir/ic_launcher_foreground.jpg").writeBytes(launcherBytes)
     }
 }
 tasks.named("preBuild").configure { dependsOn("decodeBrandAssets") }
