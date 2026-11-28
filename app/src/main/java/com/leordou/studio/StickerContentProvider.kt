@@ -60,7 +60,7 @@ class StickerContentProvider : ContentProvider() {
                     selected.forEach { pack ->
                         cursor.addRow(arrayOf(
                             pack.optString("id"), pack.optString("name"),
-                            pack.optString("publisher", "Leordou Studio"), "tray.png",
+                            if (context!!.getSharedPreferences("studio_settings", 0).getBoolean("show_publisher", true)) pack.optString("publisher", "Leordou Studio") else "", "tray.png",
                             "", "", "", "", "", "", "1", 0, 0
                         ))
                     }
