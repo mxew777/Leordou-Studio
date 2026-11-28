@@ -5,6 +5,7 @@ import android.content.Intent
 import android.content.ActivityNotFoundException
 import android.app.AlertDialog
 import android.graphics.*
+import android.graphics.drawable.BitmapDrawable
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -40,7 +41,7 @@ class MainActivity : Activity() {
         val page = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(22), dp(24), dp(22), dp(24))
-            setBackgroundColor(Color.rgb(8, 8, 8))
+            setBackgroundDrawable(BitmapDrawable(resources, BitmapFactory.decodeResource(resources, R.drawable.studio_background)))
         }
         val scroll = ScrollView(this).apply { addView(page) }
         page.addView(label("✣  L E O R D O U  ✣", 12, "#A7A7A7", true))
@@ -52,9 +53,9 @@ class MainActivity : Activity() {
         page.addView(space(24))
         page.addView(label("STICKER ARCHIVE  /  02", 11, "#929292", true))
         page.addView(space(8))
-        page.addView(label("حوّل صورك إلى ملصقات واتساب", 22, "#F4F4F4", true))
-        page.addView(space(8))
-        page.addView(label("اختر صورك. سنحتفظ بالصورة كاملة دون قص أو تشويه، ونجهّزها في حزم قابلة للإضافة إلى واتساب.", 14, "#B5B5B5", false))
+        page.addView(label("𝐔𝐍𝐃𝐄𝐑 𝐓𝐇𝐄 𝐒𝐊𝐘 [天]", 19, "#F4F4F4", true))
+        page.addView(label("𝐀𝐍𝐃 𝐀𝐁𝐎𝐕𝐄 𝐓𝐇𝐄 𝐄𝐀𝐑𝐓𝐇 [地],", 18, "#F4F4F4", true))
+        page.addView(label("𝐈`𝐌 𝐓𝐇𝐄 𝐌𝐎𝐒𝐓 𝐈𝐍𝐒𝐀𝐍𝐄 𝐎𝐍𝐄 [人].", 18, "#F4F4F4", true))
         page.addView(space(22))
         val chooseButton = actionButton("＋   اختيار الصور")
         chooseButton.setOnClickListener {
@@ -78,6 +79,17 @@ class MainActivity : Activity() {
         page.addView(label("اسم الناشر", 12, "#B8B8B8", true))
         publisherInput = edit(prefs.getString("publisher", "Leordou Studio") ?: "Leordou Studio", "اسم الناشر")
         page.addView(publisherInput, LinearLayout.LayoutParams(-1, dp(52)))
+        page.addView(space(8))
+        val publisherSwitch = Switch(this).apply {
+            text = "إظهار اسم الناشر داخل واتساب"
+            setTextColor(Color.WHITE)
+            textSize = 13f
+            isChecked = prefs.getBoolean("show_publisher", true)
+            setOnCheckedChangeListener { _, checked ->
+                prefs.edit().putBoolean("show_publisher", checked).apply()
+            }
+        }
+        page.addView(publisherSwitch)
         page.addView(space(8))
         page.addView(label("512 × 512  •  WebP  •  حد واتساب 100KB للملصق", 11, "#8F8F8F", false))
         page.addView(space(22))
@@ -249,8 +261,7 @@ class MainActivity : Activity() {
                     .setPositiveButton("حسناً", null)
                     .show()
             } else {
-                statusText.text = "CANCELLED  /  لم تكتمل إضافة الحزمة"
-                Toast.makeText(this, "لم تتم إضافة الحزمة. لو واتساب عرض رسالة، ابعتلي نصها أو صورتها.", Toast.LENGTH_LONG).show()
+                statusText.text = "CANCELLED  /  تم إلغاء العملية"
             }
         }
     }
