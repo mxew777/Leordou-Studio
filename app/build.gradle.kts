@@ -1,4 +1,4 @@
-import java.util.Base64
+import Base64
 
 plugins {
     id("com.android.application")
@@ -32,7 +32,7 @@ tasks.register("decodeBrandAssets") {
         mipmapDir.mkdirs()
         Base64.getDecoder().decode(file("$assets/studio_background.jpg.b64").readText().trim())
             .let { file("$drawableDir/studio_background.jpg").writeBytes(it) }
-        java.util.Base64.getDecoder().decode(file("$assets/ic_launcher.jpg.b64").readText().trim())
+        Base64.getDecoder().decode(file("$assets/ic_launcher.jpg.b64").readText().trim())
             .let { file("$mipmapDir/ic_launcher.jpg").writeBytes(it) }
     }
 }
