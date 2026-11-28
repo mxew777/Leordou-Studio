@@ -1,3 +1,5 @@
+import java.util.Base64
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -28,7 +30,7 @@ tasks.register("decodeBrandAssets") {
         val mipmapDir = file("src/main/res/mipmap-nodpi")
         drawableDir.mkdirs()
         mipmapDir.mkdirs()
-        java.util.Base64.getDecoder().decode(file("$assets/studio_background.jpg.b64").readText().trim())
+        Base64.getDecoder().decode(file("$assets/studio_background.jpg.b64").readText().trim())
             .let { file("$drawableDir/studio_background.jpg").writeBytes(it) }
         java.util.Base64.getDecoder().decode(file("$assets/ic_launcher.jpg.b64").readText().trim())
             .let { file("$mipmapDir/ic_launcher.jpg").writeBytes(it) }
