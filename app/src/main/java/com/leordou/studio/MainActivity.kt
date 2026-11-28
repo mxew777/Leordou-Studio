@@ -2,6 +2,8 @@ package com.leordou.studio
 
 import android.app.Activity
 import android.content.Intent
+import android.content.ActivityNotFoundException
+import android.app.AlertDialog
 import android.graphics.*
 import android.net.Uri
 import android.os.Build
@@ -186,23 +188,72 @@ class MainActivity : Activity() {
 
     private fun addPackToWhatsApp(id: String) {
         val all = JSONArray(packPrefs.getString("packs", "[]") ?: "[]")
-        val record = (0 until all.length()).map { all.getJSONObject(it) }.firstOrNull { it.optString("id") == id } ?: return
+        val record = (0 until all.length()).map { all.getJSONObject(it) }
+            .firstOrNull { it.optString("id") == id } ?: return
+
         val intent = Intent("com.whatsapp.intent.action.ENABLE_STICKER_PACK").apply {
             putExtra("sticker_pack_id", id)
             putExtra("sticker_pack_authority", StickerContentProvider.AUTHORITY)
             putExtra("sticker_pack_name", record.optString("name"))
         }
+
+        fun installed(packageName: String): Boolean = try {
+            packageManager.getPackageInfo(packageName, 0)
+            true
+        } catch (_: Exception) { false }
+
+        val consumer = installed("com.whatsapp")
+        val business = installed("com.whatsapp.w4b")
+
+        if (!consumer && !business) {
+            Toast.makeText(this, "ثبّت WhatsApp أو WhatsApp Business أولاً", Toast.LENGTH_LONG).show()
+            return
+        }
+
         try {
-            val pm = packageManager
-            val consumer = try { pm.getPackageInfo("com.whatsapp", 0); true } catch (_: Exception) { false }
-            val business = try { pm.getPackageInfo("com.whatsapp.w4b", 0); true } catch (_: Exception) { false }
-            if (!consumer && !business) {
-                Toast.makeText(this, "ثبّت WhatsApp أو WhatsApp Business أولاً", Toast.LENGTH_LONG).show()
-                return
+            statusText.text = "WAITING  /  في انتظار رد WhatsApp..."
+            when {
+                consumer && business ->
+                    startActivityForResult(Intent.createChooser(intent, "إضافة الحزمة إلى WhatsApp"), 200)
+                consumer -> {
+                    intent.setPackage("com.whatsapp")
+                    startActivityForResult(intent, 200)
+                }
+                else -> {
+                    intent.setPackage("com.whatsapp.w4b")
+                    startActivityForResult(intent, 200)
+                }
             }
-            startActivity(Intent.createChooser(intent, "إضافة الحزمة إلى WhatsApp"))
-        } catch (_: Exception) {
-            Toast.makeText(this, "تعذّر فتح شاشة إضافة الملصقات في WhatsApp", Toast.LENGTH_LONG).show()
+        } catch (_: ActivityNotFoundException) {
+            statusText.text = "ERROR  /  لم يتم العثور على شاشة إضافة الملصقات"
+            Toast.makeText(this, "واتساب لا يوفّر شاشة إضافة الملصقات. حدّث التطبيق وحاول مجدداً.", Toast.LENGTH_LONG).show()
+        } catch (e: Exception) {
+            statusText.text = "ERROR  /  تعذّر فتح WhatsApp"
+            Toast.makeText(this, "تعذّر فتح WhatsApp: ${e.message ?: "خطأ غير معروف"}", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    @Deprecated("Legacy activity result callback used by WhatsApp sticker API")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != 200) return
+
+        if (resultCode == RESULT_OK) {
+            statusText.text = "SUCCESS  /  تمت إضافة الحزمة إلى WhatsApp"
+            Toast.makeText(this, "تمت إضافة الحزمة بنجاح", Toast.LENGTH_LONG).show()
+        } else {
+            val validationError = data?.getStringExtra("validation_error")
+            if (!validationError.isNullOrBlank()) {
+                statusText.text = "REJECTED  /  WhatsApp رفض الحزمة"
+                AlertDialog.Builder(this)
+                    .setTitle("WhatsApp رفض الحزمة")
+                    .setMessage(validationError)
+                    .setPositiveButton("حسناً", null)
+                    .show()
+            } else {
+                statusText.text = "CANCELLED  /  لم تكتمل إضافة الحزمة"
+                Toast.makeText(this, "لم تتم إضافة الحزمة. لو واتساب عرض رسالة، ابعتلي نصها أو صورتها.", Toast.LENGTH_LONG).show()
+            }
         }
     }
 
