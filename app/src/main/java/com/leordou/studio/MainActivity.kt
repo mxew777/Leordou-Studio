@@ -38,24 +38,38 @@ class MainActivity : Activity() {
     }
 
     private fun buildScreen() {
+        val root = FrameLayout(this)
+        val backgroundImage = ImageView(this).apply {
+            setImageBitmap(BitmapFactory.decodeResource(resources, R.drawable.studio_background))
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            alpha = 0.62f
+            if (Build.VERSION.SDK_INT >= 31) {
+                setRenderEffect(RenderEffect.createBlurEffect(dp(10).toFloat(), dp(10).toFloat(), Shader.TileMode.CLAMP))
+            }
+        }
+        root.addView(backgroundImage, FrameLayout.LayoutParams(-1, -1))
+        root.addView(View(this).apply { setBackgroundColor(Color.argb(150, 0, 0, 0)) },
+            FrameLayout.LayoutParams(-1, -1))
         val page = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(22), dp(24), dp(22), dp(24))
-            setBackgroundDrawable(BitmapDrawable(resources, BitmapFactory.decodeResource(resources, R.drawable.studio_background)))
+            setBackgroundColor(Color.TRANSPARENT)
         }
-        val scroll = ScrollView(this).apply { addView(page) }
+        val scroll = ScrollView(this).apply { addView(page); setBackgroundColor(Color.TRANSPARENT) }
+        root.addView(scroll, FrameLayout.LayoutParams(-1, -1))
         page.addView(label("✣  L E O R D O U  ✣", 12, "#A7A7A7", true))
         page.addView(space(10))
         page.addView(label("𝐋𝐞𝐨𝐫𝐝𝐨𝐮 ⃟⛧", 32, "#F2F2F2", true))
         page.addView(label("S T U D I O", 15, "#B8B8B8", true))
         page.addView(space(8))
-        page.addView(label("━━━━━━━━━━━━━━━━━━━━", 13, "#666666", false))
         page.addView(space(24))
         page.addView(label("STICKER ARCHIVE  /  02", 11, "#929292", true))
         page.addView(space(8))
-        page.addView(label("𝐔𝐍𝐃𝐄𝐑 𝐓𝐇𝐄 𝐒𝐊𝐘 [天]", 19, "#F4F4F4", true))
-        page.addView(label("𝐀𝐍𝐃 𝐀𝐁𝐎𝐕𝐄 𝐓𝐇𝐄 𝐄𝐀𝐑𝐓𝐇 [地],", 18, "#F4F4F4", true))
-        page.addView(label("𝐈`𝐌 𝐓𝐇𝐄 𝐌𝐎𝐒𝐓 𝐈𝐍𝐒𝐀𝐍𝐄 𝐎𝐍𝐄 [人].", 18, "#F4F4F4", true))
+        val inscription = label("───━━━━━⪻⛧⪼━━━━━───\n福      生      玄        黄      仙      尊\n───━━━━━⪻⛧⪼━━━━━───", 15, "#F4F4F4", true).apply {
+            gravity = Gravity.END
+            textAlignment = View.TEXT_ALIGNMENT_VIEW_END
+        }
+        page.addView(inscription)
         page.addView(space(22))
         val chooseButton = actionButton("＋   اختيار الصور")
         chooseButton.setOnClickListener {
@@ -80,17 +94,6 @@ class MainActivity : Activity() {
         publisherInput = edit(prefs.getString("publisher", "Leordou Studio") ?: "Leordou Studio", "اسم الناشر")
         page.addView(publisherInput, LinearLayout.LayoutParams(-1, dp(52)))
         page.addView(space(8))
-        val publisherSwitch = Switch(this).apply {
-            text = "إظهار اسم الناشر داخل واتساب"
-            setTextColor(Color.WHITE)
-            textSize = 13f
-            isChecked = prefs.getBoolean("show_publisher", true)
-            setOnCheckedChangeListener { _, checked ->
-                prefs.edit().putBoolean("show_publisher", checked).apply()
-            }
-        }
-        page.addView(publisherSwitch)
-        page.addView(space(8))
         page.addView(label("512 × 512  •  WebP  •  حد واتساب 100KB للملصق", 11, "#8F8F8F", false))
         page.addView(space(22))
         convertButton = actionButton("✣   إنشاء حزمة الملصقات")
@@ -109,7 +112,7 @@ class MainActivity : Activity() {
         page.addView(statusText)
         page.addView(space(28))
         page.addView(label("✦  BLACK INK • ARCHIVE • 2026  ✦", 10, "#666666", true))
-        setContentView(scroll)
+        setContentView(root)
     }
 
     private fun edit(value: String, hintText: String) = EditText(this).apply {
