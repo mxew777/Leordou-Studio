@@ -106,17 +106,6 @@ class MainActivity : Activity() {
         setBackgroundColor(Color.rgb(27, 27, 27))
     }
 
-    @Deprecated("Legacy document picker callback")
-    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
-        super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode != 1001 || resultCode != RESULT_OK || data == null) return
-        selectedImages.clear()
-        data.clipData?.let { clip -> for (i in 0 until clip.itemCount) selectedImages.add(clip.getItemAt(i).uri) }
-            ?: data.data?.let { selectedImages.add(it) }
-        selectedImages.forEach { try { contentResolver.takePersistableUriPermission(it, Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: Exception) {} }
-        updateSelection()
-    }
-
     private fun createStickerPacks() {
         if (selectedImages.isEmpty()) return
         val packName = packNameInput.text.toString().trim().ifBlank { "Leordou Stickers" }
@@ -236,6 +225,15 @@ class MainActivity : Activity() {
     @Deprecated("Legacy activity result callback used by WhatsApp sticker API")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == 1001) {
+            if (resultCode != RESULT_OK || data == null) return
+            selectedImages.clear()
+            data.clipData?.let { clip -> for (i in 0 until clip.itemCount) selectedImages.add(clip.getItemAt(i).uri) }
+                ?: data.data?.let { selectedImages.add(it) }
+            selectedImages.forEach { try { contentResolver.takePersistableUriPermission(it, Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: Exception) {} }
+            updateSelection()
+            return
+        }
         if (requestCode != 200) return
 
         if (resultCode == RESULT_OK) {
